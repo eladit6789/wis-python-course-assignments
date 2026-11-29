@@ -1,6 +1,13 @@
 # wis-python-course-assignments
 My assignments for the Weizmann Python course.
 
+LabProtocol also supports jetPEI/PEI transfection using the supplied laboratory
+protocols. The 10 cm workflow uses 250 µL Opti-MEM per tube in place of the
+newer example's 150 mM NaCl and dispenses the full calculated mixture per
+dish, as selected by the user; confirm these deviations before use. Other
+formats use the older PEI table and require a confirmed diluent volume per tube;
+the two source protocols do not use the same dilution method.
+
 LabProtocol includes a 24-well HBS/CaCl2 transfection workflow based on a
 user-supplied laboratory example. It calculates treatment-specific DNA, pGEM,
 water, 2.5 M CaCl2 and 2x HBS volumes and exports a Word protocol. The

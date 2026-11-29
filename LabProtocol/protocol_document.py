@@ -394,7 +394,7 @@ def create_protocol_document(protocol):
 
     document.add_heading("4. Procedure", level=1)
     _add_procedure(document, protocol["procedure_steps"])
-    if protocol.get("method_id") == "hbs":
+    if protocol.get("method_id") in ("hbs", "jetpei"):
         document.add_heading("Confirm before use", level=2)
         for confirmation in protocol["procedure_confirmations"]:
             document.add_paragraph(confirmation, style="List Bullet")

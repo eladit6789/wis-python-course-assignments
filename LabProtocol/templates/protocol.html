@@ -93,7 +93,7 @@
     {% if procedure_confirmations or culture_format_settings.status == "requires_confirmation" %}
     <div class="warning" role="note">
         <strong>Review before use.</strong>
-        {% if method_id == "hbs" %}
+        {% if method_id in ("hbs", "jetpei") %}
         This protocol is based on a user-supplied example, not a manufacturer
         protocol. Confirm the listed details before use.
         {% else %}
@@ -147,7 +147,7 @@
         <p><strong>Experimental vessels:</strong> {{ config.number_of_wells }}</p>
         <p>
             <strong>Reaction-equivalents to prepare:</strong>
-            {{ config.master_mix.preparation_wells }}
+            {% if method_id == "jetpei" %}{{ "%.10g"|format(config.master_mix.preparation_wells) }}{% else %}{{ config.master_mix.preparation_wells }}{% endif %}
         </p>
 
         {% if config.master_mix.nucleic_acids %}
@@ -183,6 +183,10 @@
             {% else %}
             <tr><th>{{ reagent_name }} per vessel</th><td>{{ "%.3f"|format(config.master_mix.reagent_volume_per_well_ul) }} µL</td></tr>
             <tr><th>Total {{ reagent_name }}</th><td>{{ "%.3f"|format(config.master_mix.reagent_volume_ul) }} µL</td></tr>
+            {% if method_id == "jetpei" %}
+            <tr><th>{{ culture_format_settings.buffer_name }} per tube</th><td>{{ "%.3f"|format(config.master_mix.diluent_per_tube_ul) }} µL per vessel; {{ "%.3f"|format(config.master_mix.diluent_per_tube_total_ul) }} µL total per tube</td></tr>
+            <tr><th>Full mixture per vessel</th><td>{{ "%.3f"|format(config.master_mix.transfection_mixture_volume_per_reaction_ul) }} µL</td></tr>
+            {% endif %}
             <tr>
                 <th>{{ culture_format_settings.buffer_name or "Buffer" }} diluent total per vessel</th>
                 <td>
@@ -293,14 +297,14 @@
             {% endif %}
         </ul>
 
-        {% if method_id != "hbs" %}
+        {% if method_id not in ("hbs", "jetpei") %}
         <p><strong>{{ reagent_name }} ratio used:</strong>
             {{ "%.3f"|format(reagent_ratio) }} µL/µg</p>
         {% endif %}
         <p><strong>Preparation excess:</strong>
             {{ "%.2f"|format(preparation_excess_percent) }}%</p>
         <p>
-            <strong>{% if method_id == "hbs" %}Example source{% else %}Manufacturer format guidance{% endif %}:</strong>
+            <strong>{% if method_id in ("hbs", "jetpei") %}Example source{% else %}Manufacturer format guidance{% endif %}:</strong>
             {% if culture_format_settings.source_url %}
             <a href="{{ culture_format_settings.source_url }}">
                 Open source protocol
@@ -322,6 +326,10 @@
                value="{{ reagent_ratio }}">
         <input type="hidden" name="preparation_excess_percent"
                value="{{ preparation_excess_percent }}">
+        {% if method_id == "jetpei" and culture_format != "100_mm_dish" %}
+        <input type="hidden" name="jetpei_diluent_per_tube_{{ culture_format }}"
+               value="{{ jetpei_diluent_per_tube_ul }}">
+        {% endif %}
         {% if target_total_acid_ng is not none %}
         <input type="hidden" name="target_total_acid_ng" value="{{ target_total_acid_ng }}">
         {% endif %}

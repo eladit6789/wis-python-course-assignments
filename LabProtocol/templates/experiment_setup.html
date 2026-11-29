@@ -223,6 +223,26 @@
         before use. Verify all example
         plasmid amounts and stock concentrations for your experiment.
     </div>
+    {% elif method_id == "jetpei" %}
+    <div class="warning" role="note">
+        These instructions use supplied laboratory examples, not a manufacturer
+        protocol. Confirm reagent identity and suitability before use.
+        {% if culture_format == "100_mm_dish" %}
+        The newer 10 cm example uses 150 mM NaCl and 2 µL jetPEI per µg
+        nucleic acid. As requested, this module uses 250 µL Opti-MEM per tube;
+        confirm this substitution is suitable. The full calculated mixture per dish
+        is dispensed, as requested, instead of the example's 500 µL.
+        {% else %}
+        The older example specifies {{ culture_format_settings.pei_per_vessel_ul }}
+        µL PEI per vessel using a 1 mg/mL stock. It lists
+        {{ culture_format_settings.table_medium_ul }} µL medium for this format,
+        but does not clarify whether this is per tube or combined.
+        {% if culture_format == "12_well_plate" %}
+        Its written 12-well instructions instead say 100 µL per tube.
+        {% endif %}
+        Confirm the volume for each tube and enter it below.
+        {% endif %}
+    </div>
     {% endif %}
 
     {% if manufacturer_settings.get("reagent_name") == "Lipofectamine 2000"
@@ -338,7 +358,7 @@
 
         <h3>Calculation Settings</h3>
 
-        {% if method_id != "hbs" %}
+        {% if method_id not in ("hbs", "jetpei") %}
         <label>{{ reagent_name }} ratio (µL per µg nucleic acid):</label>
 
         <input type="number" step="any" min="0.01"
@@ -355,13 +375,29 @@
         {% endif %}
 
         <br>
-        {% else %}
+        {% elif method_id == "hbs" %}
         <p>Per well: DNA and 5 µL 2.5 M CaCl2 are brought to 50 µL with DDW,
            then mixed with 50 µL 2x HBS. Enter the actual reporter stock
            concentration; pGEM tops up to the target DNA amount.</p>
         <p>Plasmid rows are added in the order shown, after DDW and automatic
            pGEM top-up and before CaCl2. Edit or remove rows and add new ones
            to set the desired order.</p>
+        {% else %}
+        {% if culture_format == "100_mm_dish" %}
+        <p>Each of the two tubes receives 250 µL Opti-MEM per dish.
+           The 10 cm example uses 5 µg total nucleic acid; enter the actual
+           components and stock concentrations for each treatment.</p>
+        {% else %}
+        <p>The older example suggests {{ culture_format_settings.dna_range_ug }}
+           µg DNA and {{ culture_format_settings.pei_per_vessel_ul }} µL
+           PEI (1 mg/mL stock) per vessel. Confirm suitability for your experiment.</p>
+        <label for="jetpei-diluent">Confirmed serum-free, antibiotic-free DMEM
+            or Opti-MEM per tube, per vessel (µL):</label>
+        <input id="jetpei-diluent" type="number" step="any" min="0.0000001"
+               name="jetpei_diluent_per_tube_{{ culture_format }}"
+               value="{{ jetpei_diluent_per_tube_ul if jetpei_diluent_per_tube_ul is not none else '' }}"
+               required>
+        {% endif %}
         {% endif %}
 
         <label>Preparation excess (%):</label>
@@ -399,6 +435,14 @@
                 Wait 24 hours after transfection before harvesting by default.
                 Temperature and CO₂ were not specified in the example; confirm
                 those settings locally.
+            {% elif method_id == "jetpei" %}
+                {% if culture_format == "100_mm_dish" %}
+                The 10 cm example uses 8 hours at 37 °C before RNA harvest.
+                {% else %}
+                The older separate-tube example does not specify a harvest time.
+                {% endif %}
+                Confirm incubation settings for your experiment; CO₂ is not
+                specified in the source.
             {% else %}
                 The manufacturer does not specify a post-transfection duration.
                 Enter a lab-selected duration or leave it blank until confirmed.
@@ -506,7 +550,7 @@
 
     <h2>7. Master Mix Calculations</h2>
 
-    {% if method_id != "hbs" %}
+    {% if method_id not in ("hbs", "jetpei") %}
     <p><strong>{{ reagent_name }} ratio:</strong>
         {{ reagent_ratio }} µL/µg</p>
     {% endif %}
@@ -546,7 +590,7 @@
     <p><strong>CO₂ concentration:</strong>
         {{ "%.2f"|format(co2_percent) }}%</p>
 
-    {% if method_id != "hbs" %}
+    {% if method_id not in ("hbs", "jetpei") %}
     <p>
         <strong>Manufacturer reference per culture vessel:</strong>
         {% if manufacturer_settings.get("reagent_name") == "Lipofectamine 2000"
@@ -597,7 +641,7 @@
             {{ config.number_of_wells }}</p>
 
         <p><strong>Reaction-equivalents to prepare:</strong>
-            {{ config.master_mix.preparation_wells }}</p>
+            {% if method_id == "jetpei" %}{{ "%.10g"|format(config.master_mix.preparation_wells) }}{% else %}{{ config.master_mix.preparation_wells }}{% endif %}</p>
 
         <p><strong>Total nucleic acid per well:</strong>
             {{ config.master_mix.total_nucleic_acid_ng_per_well }} ng
@@ -641,6 +685,13 @@
                 {{ "%.3f"|format(config.master_mix.cacl2_total_ul) }} µL total.</p>
             <p><strong>2x HBS:</strong> {{ "%.3f"|format(config.master_mix.hbs_per_well_ul) }} µL per well;
                 {{ "%.3f"|format(config.master_mix.hbs_total_ul) }} µL total.</p>
+            {% elif method_id == "jetpei" %}
+            <p><strong>{{ reagent_name }} per vessel / total:</strong>
+                {{ "%.3f"|format(config.master_mix.reagent_volume_per_well_ul) }} /
+                {{ "%.3f"|format(config.master_mix.reagent_volume_ul) }} µL.</p>
+            <p><strong>{{ culture_format_settings.buffer_name }} per tube:</strong>
+                {{ "%.3f"|format(config.master_mix.diluent_per_tube_ul) }} µL per vessel;
+                {{ "%.3f"|format(config.master_mix.diluent_per_tube_total_ul) }} µL total per tube.</p>
             {% else %}
             <p>
                 <strong>{{ reagent_name }} per well:</strong>
@@ -720,6 +771,10 @@
                value="{{ reagent_ratio }}">
         <input type="hidden" name="preparation_excess_percent"
                value="{{ preparation_excess_percent }}">
+        {% if method_id == "jetpei" and culture_format != "100_mm_dish" %}
+        <input type="hidden" name="jetpei_diluent_per_tube_{{ culture_format }}"
+               value="{{ jetpei_diluent_per_tube_ul }}">
+        {% endif %}
         {% if target_total_acid_ng is not none %}
         <input type="hidden" name="target_total_acid_ng"
                value="{{ target_total_acid_ng }}">

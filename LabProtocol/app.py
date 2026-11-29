@@ -9,6 +9,8 @@ from werkzeug.utils import secure_filename
 
 from hbs_calculations import calculate_hbs_master_mix
 from hbs_procedure import build_hbs_procedure
+from jetpei_calculations import calculate_jetpei_master_mix
+from jetpei_procedure import build_jetpei_procedure
 from jetprime_procedure import build_jetprime_procedure
 from protocol_document import create_protocol_document
 from jetprime_calculations import (
@@ -22,7 +24,8 @@ app = Flask(__name__)
 METHOD_TEMPLATE_FILES = {
     "jetprime": "jetprime_template.json",
     "lipofectamine": "lipofectamine_template.json",
-    "hbs": "hbs_template.json"
+    "hbs": "hbs_template.json",
+    "jetpei": "jetpei_template.json"
 }
 
 
@@ -369,6 +372,7 @@ def transfection(method_id):
     target_total_acid_ng = 1000 if method_id == "hbs" else None
     empty_vector_concentration = 500 if method_id == "hbs" else None
     incubation_time_hours = DEFAULTS["incubation_time_hours"]
+    jetpei_diluent_per_tube_ul = None
     temperature_celsius = DEFAULTS["temperature_celsius"]
     co2_percent = DEFAULTS["co2_percent"]
     protocol_name = PROTOCOL_TEMPLATE["protocol_name"]
@@ -391,6 +395,10 @@ def transfection(method_id):
             if culture_format not in CULTURE_FORMATS:
                 raise ValueError("Select a valid culture format.")
             culture_format_settings = CULTURE_FORMATS[culture_format]
+            if method_id == "jetpei" and culture_format == "100_mm_dish":
+                jetpei_diluent_per_tube_ul = 250
+                if stage == "setup":
+                    incubation_time_hours = 8
             setup_complete = True
         except ValueError as exc:
             error_message = str(exc)
@@ -506,6 +514,9 @@ def transfection(method_id):
                 experimental_date_value = request.form.get(
                     "experimental_date", ""
                 )
+                diluent_value = request.form.get(
+                    f"jetpei_diluent_per_tube_{culture_format}", ""
+                )
                 try:
                     (
                         incubation_time_hours,
@@ -518,7 +529,7 @@ def transfection(method_id):
                     ) = _read_protocol_metadata(
                         PROTOCOL_TEMPLATE["protocol_name"]
                     )
-                    if method_id != "hbs":
+                    if method_id not in ("hbs", "jetpei"):
                         jetprime_ratio = _read_calculation_setting(
                             ratio_name,
                             f"{reagent_name} ratio",
@@ -545,6 +556,16 @@ def transfection(method_id):
                         ).strip()
                         else None
                     )
+                    if method_id == "jetpei" and culture_format != "100_mm_dish":
+                        jetpei_diluent_per_tube_ul = _read_optional_positive_number(
+                            f"jetpei_diluent_per_tube_{culture_format}",
+                            "Diluent volume per tube"
+                        )
+                        if jetpei_diluent_per_tube_ul is None:
+                            raise ValueError(
+                                "Enter the confirmed diluent volume per tube "
+                                "for the selected culture format."
+                            )
                     treatment_configs = []
                     for treatment_index, treatment in enumerate(
                         submitted_treatments
@@ -561,6 +582,13 @@ def transfection(method_id):
                             master_mix = calculate_hbs_master_mix(
                                 nucleic_acids, treatment_wells,
                                 preparation_excess_percent, target_total_acid_ng,
+                                empty_vector_concentration
+                            )
+                        elif method_id == "jetpei":
+                            master_mix = calculate_jetpei_master_mix(
+                                nucleic_acids, treatment_wells,
+                                preparation_excess_percent, culture_format_settings,
+                                jetpei_diluent_per_tube_ul, target_total_acid_ng,
                                 empty_vector_concentration
                             )
                         else:
@@ -607,6 +635,8 @@ def transfection(method_id):
                     co2_percent = co2_value
                     protocol_name = protocol_name_value
                     experimental_date = experimental_date_value
+                    if method_id == "jetpei" and culture_format != "100_mm_dish":
+                        jetpei_diluent_per_tube_ul = diluent_value
                     treatment_configs = []
                     for treatment_index, treatment in enumerate(
                         submitted_treatments
@@ -681,6 +711,7 @@ def transfection(method_id):
             "preparation_excess_percent": preparation_excess_percent,
             "target_total_acid_ng": target_total_acid_ng,
             "empty_vector_concentration": empty_vector_concentration,
+            "jetpei_diluent_per_tube_ul": jetpei_diluent_per_tube_ul,
             "incubation_time_hours": incubation_time_hours,
             "temperature_celsius": temperature_celsius,
             "co2_percent": co2_percent,
@@ -712,6 +743,8 @@ def transfection(method_id):
         protocol_context["procedure_steps"] = (
             build_hbs_procedure(protocol_context)
             if method_id == "hbs"
+            else build_jetpei_procedure(protocol_context)
+            if method_id == "jetpei"
             else build_jetprime_procedure(protocol_context, manufacturer_settings)
         )
         protocol_context["procedure_source"] = {
@@ -755,6 +788,7 @@ def transfection(method_id):
         preparation_excess_percent=preparation_excess_percent,
         target_total_acid_ng=target_total_acid_ng,
         empty_vector_concentration=empty_vector_concentration,
+        jetpei_diluent_per_tube_ul=jetpei_diluent_per_tube_ul,
         incubation_time_hours=incubation_time_hours,
         temperature_celsius=temperature_celsius,
         co2_percent=co2_percent,
