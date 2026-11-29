@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Build an Experiment - LabProtocol</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; color: #263445; margin: 0; }
+        header { background: #243b53; color: white; text-align: center; padding: 25px; }
+        main { max-width: 900px; margin: 30px auto; padding: 20px; }
+        section { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-top: 12px; }
+        input, textarea, select { box-sizing: border-box; font: inherit; padding: 8px; max-width: 100%; }
+        input[type=text], textarea { width: 100%; }
+        textarea { min-height: 80px; resize: vertical; }
+        button, .button { font: inherit; cursor: pointer; background: #2878a8; border: 0; border-radius: 5px; color: white; padding: 10px 14px; margin: 6px 6px 0 0; }
+        .step { border: 1px solid #d5dce5; border-radius: 6px; padding: 15px; margin: 12px 0; }
+        .warning { background: #fff4d6; border: 1px solid #e6c46a; padding: 12px; }
+        .error { background: #fce8e6; border: 1px solid #f4aaaa; padding: 12px; }
+    </style>
+</head>
+<body>
+    <header><h1>Build an Experiment</h1></header>
+    <main>
+        <p><a href="/new-protocol">Back to protocol selection</a></p>
+        <p class="warning">Review each step and confirm compatibility between steps before use.
+            Custom steps are written by you and are not verified by the app.</p>
+        <div id="message" class="error" role="alert" hidden></div>
+        <section>
+            <h2>Experiment details</h2>
+            <label for="name">Name</label><input id="name" type="text">
+            <label for="background">Background</label><textarea id="background"></textarea>
+            <label for="aim">Aim</label><textarea id="aim"></textarea>
+            <label for="method">Overall method</label><textarea id="method"></textarea>
+        </section>
+        <section>
+            <h2>Ordered steps</h2>
+            <div id="steps"></div>
+            <label for="transfection-method">Add a transfection protocol</label>
+            <select id="transfection-method">
+                <option value="jetprime">JetPRIME</option>
+                <option value="lipofectamine">Lipofectamine 2000</option>
+                <option value="hbs">HBS / CaCl2</option>
+                <option value="jetpei">jetPEI / PEI</option>
+            </select>
+            <button type="button" id="add-transfection">Configure transfection</button>
+            <p><button type="button" id="add-custom">Add custom step</button>
+                Use custom steps for methods not yet available, such as lysis, RNA isolation or PCR.</p>
+        </section>
+        <section>
+            <h2>Save and export</h2>
+            <p>The working draft stays in this browser tab. Save an editable file to keep it or move it to another browser.
+                Reopened transfection steps are recalculated using the current app version; review them before use.</p>
+            <button type="button" id="save-file">Save editable experiment file</button>
+            <label for="open-file">Open an experiment file</label>
+            <input id="open-file" type="file" accept=".json,application/json">
+            <p><button type="button" id="download-word">Download combined Word document</button></p>
+            <button type="button" id="new-experiment">Start a new experiment</button>
+        </section>
+    </main>
+    <script src="{{ url_for('static', filename='experiment_builder.js') }}"></script>
+</body>
+</html>

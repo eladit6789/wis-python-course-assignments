@@ -317,7 +317,7 @@
         </p>
     </section>
 
-    <form method="POST">
+    <form id="protocol-export-form" method="POST">
         <input type="hidden" name="stage" value="download_docx">
         <input type="hidden" name="technical_replicates"
                value="{{ technical_replicates }}">
@@ -379,6 +379,12 @@
         </button>
     </form>
 
+    <button id="add-to-experiment" type="button" class="download-button"
+            data-method-id="{{ method_id }}" hidden>
+        Add this protocol to the experiment
+    </button>
+    <div id="experiment-message" class="warning" role="alert" hidden></div>
     <p><a href="/new-protocol">Create another protocol</a></p>
+    <script src="{{ url_for('static', filename='experiment_return.js') }}"></script>
 </body>
 </html>

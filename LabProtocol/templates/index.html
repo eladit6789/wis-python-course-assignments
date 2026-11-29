@@ -64,6 +64,16 @@
             border-top: 1px solid #ddd;
             padding: 15px 0;
         }
+
+        .protocol summary {
+            cursor: pointer;
+            font-size: 1.17em;
+            font-weight: bold;
+        }
+
+        .method-options a {
+            margin-right: 8px;
+        }
     </style>
 </head>
 
@@ -89,35 +99,14 @@
         <div class="section">
             <h2>Available Protocols</h2>
 
-            <div class="protocol">
-                <h3>Cell Transfection – JetPRIME</h3>
+            <details class="protocol">
+                <summary>Cell Transfection</summary>
                 <p>
-                    Generate a customized transfection protocol
-                    with automatic reagent calculations.
+                    Choose a transfection type and generate a customized
+                    protocol with reagent calculations.
                 </p>
-                <a href="/transfection/jetprime" class="button">Select Protocol</a>
-            </div>
-
-            <div class="protocol">
-                <h3>Cell Transfection – jetPEI / PEI</h3>
-                <p>Generate a transfection protocol using the supplied laboratory examples.</p>
-                <a href="/transfection/jetpei" class="button">Select Protocol</a>
-            </div>
-
-            <div class="protocol">
-                <h3>Cell Transfection – HBS / CaCl2</h3>
-                <p>Generate a 24-well HBS transfection protocol from the laboratory example.</p>
-                <a href="/transfection/hbs" class="button">Select Protocol</a>
-            </div>
-
-            <div class="protocol">
-                <h3>Cell Transfection – Lipofectamine 2000</h3>
-                <p>
-                    Generate a Lipofectamine 2000 transfection protocol.
-                    Manufacturer values require confirmation.
-                </p>
-                <a href="/transfection/lipofectamine" class="button">Select Protocol</a>
-            </div>
+                {% include "transfection_methods.html" %}
+            </details>
 
         </div>
 

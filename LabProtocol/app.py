@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from flask import Flask, render_template, request, send_file
+from werkzeug.datastructures import MultiDict
 from werkzeug.utils import secure_filename
 
 from hbs_calculations import calculate_hbs_master_mix
@@ -13,6 +14,7 @@ from jetpei_calculations import calculate_jetpei_master_mix
 from jetpei_procedure import build_jetpei_procedure
 from jetprime_procedure import build_jetprime_procedure
 from protocol_document import create_protocol_document
+from experiment_document import create_experiment_document
 from jetprime_calculations import (
     calculate_group_master_mix,
     calculate_number_of_plates
@@ -51,10 +53,10 @@ def _template_float(value, fallback, label):
     return number
 
 
-def _read_experiment_settings(defaults):
-    strains = [value.strip() for value in request.form.getlist("strains")]
+def _read_experiment_settings(form, defaults):
+    strains = [value.strip() for value in form.getlist("strains")]
     treatments = [
-        value.strip() for value in request.form.getlist("treatments")
+        value.strip() for value in form.getlist("treatments")
     ]
 
     if not strains or any(not strain for strain in strains):
@@ -64,7 +66,7 @@ def _read_experiment_settings(defaults):
             "Enter at least one treatment; do not leave a treatment blank."
         )
 
-    replicate_value = request.form.get(
+    replicate_value = form.get(
         "technical_replicates",
         str(defaults["technical_replicates"])
     ).strip()
@@ -78,8 +80,8 @@ def _read_experiment_settings(defaults):
     return strains, treatments, technical_replicates
 
 
-def _read_calculation_setting(name, label, default, allow_zero):
-    value = request.form.get(name, str(default)).strip()
+def _read_calculation_setting(form, name, label, default, allow_zero):
+    value = form.get(name, str(default)).strip()
     try:
         number = float(value)
     except ValueError:
@@ -96,8 +98,8 @@ def _read_calculation_setting(name, label, default, allow_zero):
     return number
 
 
-def _read_optional_positive_number(name, label):
-    value = request.form.get(name, "").strip()
+def _read_optional_positive_number(form, name, label):
+    value = form.get(name, "").strip()
     if not value:
         return None
 
@@ -110,8 +112,8 @@ def _read_optional_positive_number(name, label):
     return number
 
 
-def _read_optional_nonnegative_number(name, label):
-    value = request.form.get(name, "").strip()
+def _read_optional_nonnegative_number(form, name, label):
+    value = form.get(name, "").strip()
     if not value:
         return None
 
@@ -124,18 +126,18 @@ def _read_optional_nonnegative_number(name, label):
     return number
 
 
-def _read_incubation_settings(defaults):
+def _read_incubation_settings(form, defaults):
     incubation_time_hours = _read_optional_positive_number(
-        "incubation_time_hours", "Incubation time"
+        form, "incubation_time_hours", "Incubation time"
     )
     temperature_celsius = _read_calculation_setting(
-        "temperature_celsius",
+        form, "temperature_celsius",
         "Temperature",
         defaults["temperature_celsius"],
         False
     )
     co2_percent = _read_calculation_setting(
-        "co2_percent",
+        form, "co2_percent",
         "CO2 concentration",
         defaults["co2_percent"],
         True
@@ -145,14 +147,14 @@ def _read_incubation_settings(defaults):
     return incubation_time_hours, temperature_celsius, co2_percent
 
 
-def _read_protocol_metadata(default_protocol_name):
-    protocol_name = request.form.get(
+def _read_protocol_metadata(form, default_protocol_name):
+    protocol_name = form.get(
         "protocol_name", default_protocol_name
     ).strip()
     if not protocol_name:
         raise ValueError("Protocol name cannot be blank.")
 
-    experimental_date = request.form.get("experimental_date", "").strip()
+    experimental_date = form.get("experimental_date", "").strip()
     if experimental_date:
         try:
             datetime.strptime(experimental_date, "%Y-%m-%d")
@@ -162,10 +164,10 @@ def _read_protocol_metadata(default_protocol_name):
     return protocol_name, experimental_date
 
 
-def _read_treatment_nucleic_acids(treatment_index, treatment):
-    names = request.form.getlist(f"acid_name_{treatment_index}")
-    amounts = request.form.getlist(f"acid_amount_{treatment_index}")
-    concentrations = request.form.getlist(
+def _read_treatment_nucleic_acids(form, treatment_index, treatment):
+    names = form.getlist(f"acid_name_{treatment_index}")
+    amounts = form.getlist(f"acid_amount_{treatment_index}")
+    concentrations = form.getlist(
         f"acid_concentration_{treatment_index}"
     )
     row_count = max(len(names), len(amounts), len(concentrations))
@@ -221,10 +223,10 @@ def _read_treatment_nucleic_acids(treatment_index, treatment):
     return nucleic_acids
 
 
-def _read_group_replicates(group_count, default_replicates):
+def _read_group_replicates(form, group_count, default_replicates):
     group_replicates = []
     for group_index in range(group_count):
-        value = request.form.get(
+        value = form.get(
             f"group_replicates_{group_index}", str(default_replicates)
         ).strip()
         try:
@@ -303,6 +305,84 @@ def new_protocol():
     return render_template("new_protocol.html")
 
 
+@app.route("/experiment")
+def experiment_builder():
+    return render_template("experiment_builder.html")
+
+
+def _validate_experiment(data, require_complete=False):
+    if not isinstance(data, dict) or data.get("format") != "labprotocol-experiment" or data.get("version") != 1:
+        raise ValueError("This is not a supported LabProtocol experiment file.")
+    for field in ("name", "background", "aim", "method"):
+        if not isinstance(data.get(field), str):
+            raise ValueError(f"Experiment {field} must be text.")
+    if require_complete and not data["name"].strip():
+        raise ValueError("Enter an experiment name.")
+    steps = data.get("steps")
+    if not isinstance(steps, list) or len(steps) > 50:
+        raise ValueError("An experiment must contain a list of at most 50 steps.")
+    if require_complete and not steps:
+        raise ValueError("Add at least one experiment step.")
+    ids = set()
+    contexts = []
+    for index, step in enumerate(steps, 1):
+        if not isinstance(step, dict) or not isinstance(step.get("id"), str) or not step["id"] or step["id"] in ids:
+            raise ValueError(f"Step {index} has an invalid or duplicate ID.")
+        ids.add(step["id"])
+        if step.get("type") == "custom":
+            if not isinstance(step.get("name"), str) or not isinstance(step.get("instructions"), str):
+                raise ValueError(f"Step {index}: custom step fields must be text.")
+            if require_complete and (not step["name"].strip() or not step["instructions"].strip()):
+                raise ValueError(f"Step {index}: enter a name and instructions.")
+            contexts.append(None)
+        elif step.get("type") == "transfection":
+            method_id = step.get("method")
+            fields = step.get("fields")
+            if not isinstance(method_id, str) or method_id not in METHOD_TEMPLATE_FILES or not isinstance(fields, list) or len(fields) > 5000:
+                raise ValueError(f"Step {index}: invalid transfection method or fields.")
+            if any(not isinstance(pair, list) or len(pair) != 2 or
+                   any(not isinstance(value, str) for value in pair)
+                   for pair in fields):
+                raise ValueError(f"Step {index}: invalid transfection fields.")
+            form = MultiDict((key, value) for key, value in fields
+                             if key not in ("stage", "action"))
+            form["stage"] = "generate_protocol"
+            try:
+                contexts.append(_transfection_response(method_id, form, "POST", True))
+            except ValueError as exc:
+                raise ValueError(f"Step {index}: {exc}") from exc
+        else:
+            raise ValueError(f"Step {index}: unknown step type.")
+    return contexts
+
+
+@app.route("/experiment/validate", methods=["POST"])
+def validate_experiment():
+    try:
+        _validate_experiment(request.get_json(silent=True))
+    except ValueError as exc:
+        return {"error": str(exc)}, 400
+    return {"ok": True}
+
+
+@app.route("/experiment/download", methods=["POST"])
+def download_experiment():
+    data = request.get_json(silent=True)
+    try:
+        contexts = _validate_experiment(data, require_complete=True)
+    except ValueError as exc:
+        return {"error": str(exc)}, 400
+    document = create_experiment_document(data, contexts)
+    output = io.BytesIO()
+    document.save(output)
+    output.seek(0)
+    filename = secure_filename(data["name"]) or "experiment"
+    return send_file(
+        output, as_attachment=True, download_name=f"{filename}.docx",
+        mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+
+
 @app.route("/jetprime", methods=["GET", "POST"])
 def jetprime():
     return transfection("jetprime")
@@ -315,6 +395,10 @@ def lipofectamine():
 
 @app.route("/transfection/<method_id>", methods=["GET", "POST"])
 def transfection(method_id):
+    return _transfection_response(method_id, request.form, request.method)
+
+
+def _transfection_response(method_id, form, request_method, return_context=False):
     try:
         PROTOCOL_TEMPLATE = _load_method_template(method_id)
     except ValueError as exc:
@@ -383,15 +467,15 @@ def transfection(method_id):
     protocol_generated = False
     error_message = None
 
-    if request.method == "POST":
-        stage = request.form.get("action") or request.form.get("stage", "setup")
+    if request_method == "POST":
+        stage = form.get("action") or form.get("stage", "setup")
         try:
             (
                 submitted_strains,
                 submitted_treatments,
                 technical_replicates
-            ) = _read_experiment_settings(DEFAULTS)
-            culture_format = request.form.get("culture_format", "").strip()
+            ) = _read_experiment_settings(form, DEFAULTS)
+            culture_format = form.get("culture_format", "").strip()
             if culture_format not in CULTURE_FORMATS:
                 raise ValueError("Select a valid culture format.")
             culture_format_settings = CULTURE_FORMATS[culture_format]
@@ -403,15 +487,15 @@ def transfection(method_id):
         except ValueError as exc:
             error_message = str(exc)
             submitted_strains = [
-                value.strip() for value in request.form.getlist("strains")
+                value.strip() for value in form.getlist("strains")
             ]
             submitted_treatments = [
-                value.strip() for value in request.form.getlist("treatments")
+                value.strip() for value in form.getlist("treatments")
             ]
-            technical_replicates = request.form.get(
+            technical_replicates = form.get(
                 "technical_replicates", 1
             )
-            culture_format = request.form.get("culture_format", "").strip()
+            culture_format = form.get("culture_format", "").strip()
 
         if setup_complete and stage == "edit_setup":
             setup_complete = False
@@ -424,7 +508,7 @@ def transfection(method_id):
                 ] * group_count
             else:
                 group_replicate_values = [
-                    request.form.get(
+                    form.get(
                         f"group_replicates_{group_index}",
                         str(technical_replicates)
                     )
@@ -432,7 +516,7 @@ def transfection(method_id):
                 ]
                 try:
                     group_replicates = _read_group_replicates(
-                        group_count, technical_replicates
+                        form, group_count, technical_replicates
                     )
                     group_replicate_values = [
                         str(value) for value in group_replicates
@@ -484,37 +568,37 @@ def transfection(method_id):
                 "download_docx",
                 "edit_details"
             ):
-                ratio_value = request.form.get(
+                ratio_value = form.get(
                     ratio_name,
-                    request.form.get("jetprime_ratio", str(default_ratio))
+                    form.get("jetprime_ratio", str(default_ratio))
                 )
-                excess_value = request.form.get(
+                excess_value = form.get(
                     "preparation_excess_percent",
                     str(DEFAULTS["preparation_excess_percent"])
                 )
-                target_total_acid_value = request.form.get(
+                target_total_acid_value = form.get(
                     "target_total_acid_ng", ""
                 )
-                empty_vector_concentration_value = request.form.get(
+                empty_vector_concentration_value = form.get(
                     "empty_vector_concentration", ""
                 )
-                incubation_time_value = request.form.get(
+                incubation_time_value = form.get(
                     "incubation_time_hours", ""
                 )
-                temperature_value = request.form.get(
+                temperature_value = form.get(
                     "temperature_celsius",
                     str(DEFAULTS["temperature_celsius"])
                 )
-                co2_value = request.form.get(
+                co2_value = form.get(
                     "co2_percent", str(DEFAULTS["co2_percent"])
                 )
-                protocol_name_value = request.form.get(
+                protocol_name_value = form.get(
                     "protocol_name", PROTOCOL_TEMPLATE["protocol_name"]
                 )
-                experimental_date_value = request.form.get(
+                experimental_date_value = form.get(
                     "experimental_date", ""
                 )
-                diluent_value = request.form.get(
+                diluent_value = form.get(
                     f"jetpei_diluent_per_tube_{culture_format}", ""
                 )
                 try:
@@ -522,43 +606,43 @@ def transfection(method_id):
                         incubation_time_hours,
                         temperature_celsius,
                         co2_percent
-                    ) = _read_incubation_settings(DEFAULTS)
+                    ) = _read_incubation_settings(form, DEFAULTS)
                     (
                         protocol_name,
                         experimental_date
                     ) = _read_protocol_metadata(
-                        PROTOCOL_TEMPLATE["protocol_name"]
+                        form, PROTOCOL_TEMPLATE["protocol_name"]
                     )
                     if method_id not in ("hbs", "jetpei"):
                         jetprime_ratio = _read_calculation_setting(
-                            ratio_name,
+                            form, ratio_name,
                             f"{reagent_name} ratio",
                             default_ratio,
                             False
                         )
                     preparation_excess_percent = _read_calculation_setting(
-                        "preparation_excess_percent",
+                        form, "preparation_excess_percent",
                         "Preparation excess",
                         DEFAULTS["preparation_excess_percent"],
                         True
                     )
                     target_total_acid_ng = _read_optional_nonnegative_number(
-                        "target_total_acid_ng",
+                        form, "target_total_acid_ng",
                         "Target total nucleic acid"
                     )
                     empty_vector_concentration = (
                         _read_optional_positive_number(
-                            "empty_vector_concentration",
+                            form, "empty_vector_concentration",
                             "Empty-vector stock concentration"
                         )
-                        if request.form.get(
+                        if form.get(
                             "empty_vector_concentration", ""
                         ).strip()
                         else None
                     )
                     if method_id == "jetpei" and culture_format != "100_mm_dish":
                         jetpei_diluent_per_tube_ul = _read_optional_positive_number(
-                            f"jetpei_diluent_per_tube_{culture_format}",
+                            form, f"jetpei_diluent_per_tube_{culture_format}",
                             "Diluent volume per tube"
                         )
                         if jetpei_diluent_per_tube_ul is None:
@@ -576,7 +660,7 @@ def transfection(method_id):
                             if group["treatment"] == treatment
                         )
                         nucleic_acids = _read_treatment_nucleic_acids(
-                            treatment_index, treatment
+                            form, treatment_index, treatment
                         )
                         if method_id == "hbs":
                             master_mix = calculate_hbs_master_mix(
@@ -641,13 +725,13 @@ def transfection(method_id):
                     for treatment_index, treatment in enumerate(
                         submitted_treatments
                     ):
-                        row_names = request.form.getlist(
+                        row_names = form.getlist(
                             f"acid_name_{treatment_index}"
                         )
-                        row_amounts = request.form.getlist(
+                        row_amounts = form.getlist(
                             f"acid_amount_{treatment_index}"
                         )
-                        row_concentrations = request.form.getlist(
+                        row_concentrations = form.getlist(
                             f"acid_concentration_{treatment_index}"
                         )
                         rows = []
@@ -751,6 +835,8 @@ def transfection(method_id):
             "label": manufacturer_protocol["source_label"],
             "status": manufacturer_protocol["source_status"]
         }
+        if return_context:
+            return protocol_context
         if stage == "download_docx":
             document = create_protocol_document(protocol_context)
             output = io.BytesIO()
@@ -767,6 +853,9 @@ def transfection(method_id):
                 )
             )
         return render_template("protocol.html", **protocol_context)
+
+    if return_context:
+        raise ValueError(error_message or "Generate the transfection protocol before adding it.")
 
     return render_template(
         "experiment_setup.html",

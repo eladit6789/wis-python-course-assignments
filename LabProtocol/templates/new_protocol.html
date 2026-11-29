@@ -36,6 +36,15 @@
             text-decoration: none;
             border-radius: 6px;
         }
+
+        summary {
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .method-options a {
+            margin: 10px 8px 0 0;
+        }
     </style>
 </head>
 
@@ -51,27 +60,13 @@
 
         <p>Select the laboratory method you want to use:</p>
 
-        <a href="/transfection/jetprime" class="button">
-            Cell Transfection – JetPRIME
-        </a>
+        <p><a href="/experiment" class="button">Build a complete experiment</a></p>
 
-        <br><br>
-
-        <a href="/transfection/lipofectamine" class="button">
-            Cell Transfection – Lipofectamine 2000
-        </a>
-
-        <br><br>
-
-        <a href="/transfection/hbs" class="button">
-            Cell Transfection – HBS / CaCl2
-        </a>
-
-        <br><br>
-
-        <a href="/transfection/jetpei" class="button">
-            Cell Transfection – jetPEI / PEI
-        </a>
+        <details>
+            <summary>Cell Transfection</summary>
+            <p>Select a transfection type:</p>
+            {% include "transfection_methods.html" %}
+        </details>
 
         <p>
             <a href="/">Back to Home</a>

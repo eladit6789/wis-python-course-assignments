@@ -1,6 +1,21 @@
 # wis-python-course-assignments
 My assignments for the Weizmann Python course.
 
+In LabProtocol, expand **Cell Transfection** to choose a transfection type
+on the same page.
+
+Choose **Build a complete experiment** to enter a name, background, aim and
+overall method, then add and reorder configured transfection protocols and
+user-written custom steps. Generate each transfection protocol and select
+**Add this protocol to the experiment** to include it. Edit a transfection
+step from the builder and add the updated protocol again to replace it.
+Save an editable JSON experiment file and open it later to continue editing;
+the browser-tab draft alone is not permanent. Reopened transfection steps are
+recalculated using the current app version and should be reviewed again.
+Download the combined Word
+document separately. Custom steps are not generated or validated by the app;
+review them and confirm compatibility between all steps before use.
+
 LabProtocol also supports jetPEI/PEI transfection using the supplied laboratory
 protocols. The 10 cm workflow uses 250 µL Opti-MEM per tube in place of the
 newer example's 150 mM NaCl and dispenses the full calculated mixture per

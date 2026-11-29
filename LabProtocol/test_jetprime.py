@@ -179,6 +179,17 @@ class JetPrimeRouteTests(unittest.TestCase):
             lipofectamine.data
         )
 
+    def test_transfection_category_links_to_all_methods(self):
+        for path in ("/", "/new-protocol"):
+            page = self.client.get(path)
+            self.assertIn(b"<details", page.data)
+            self.assertIn(b"<summary>Cell Transfection</summary>", page.data)
+            choices = page.data.split(b"<summary>Cell Transfection</summary>", 1)[1].split(b"</details>", 1)[0]
+            for method in ("jetprime", "lipofectamine", "hbs", "jetpei"):
+                with self.subTest(path=path, method=method):
+                    self.assertIn(f'href="/transfection/{method}"'.encode(), choices)
+                    self.assertEqual(self.client.get(f"/transfection/{method}").status_code, 200)
+
     def test_lipofectamine_displays_source_values_for_supported_formats(self):
         source_values = {
             "96_well_plate": (
