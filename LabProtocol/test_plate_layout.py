@@ -1,107 +1,36 @@
 import unittest
 
-from plate_layout import build_plate_layout
+from plate_layout import PLATE_FORMATS, build_manual_plate_layouts
 
 
 class PlateLayoutTests(unittest.TestCase):
-    def test_assigns_groups_row_major_and_leaves_unused_wells_empty(self):
-        layouts = build_plate_layout(
-            [
-                {
-                    "strain": "WT",
-                    "treatment": "Control",
-                    "technical_replicates": 2
-                },
-                {
-                    "strain": "KO",
-                    "treatment": "Drug",
-                    "technical_replicates": 1
-                }
-            ],
-            rows=2,
-            columns=3
-        )
+    def test_formats_and_manual_assignments(self):
+        for plate_format, dimensions in PLATE_FORMATS.items():
+            with self.subTest(plate_format=plate_format):
+                last = f'{chr(64 + dimensions["rows"])}{dimensions["columns"]}'
+                layout = build_manual_plate_layouts([{
+                    "format": plate_format,
+                    "wells": {last: {"cell": "KO", "treatment": "Drug"}}
+                }])[0]
+                self.assertEqual(len(layout["rows"]), dimensions["rows"])
+                self.assertEqual(len(layout["rows"][0]), dimensions["columns"])
+                self.assertEqual(layout["rows"][-1][-1], {
+                    "position": last, "strain": "KO", "treatment": "Drug"
+                })
+                self.assertIsNone(layout["rows"][0][0]["strain"])
 
-        self.assertEqual(len(layouts), 1)
-        wells = layouts[0]["rows"]
-        self.assertEqual(
-            (wells[0][0]["position"], wells[0][0]["strain"],
-             wells[0][0]["treatment"], wells[0][0]["replicate"]),
-            ("A1", "WT", "Control", 1)
-        )
-        self.assertEqual(wells[0][1]["replicate"], 2)
-        self.assertEqual(
-            (wells[0][2]["position"], wells[0][2]["strain"],
-             wells[0][2]["treatment"], wells[0][2]["replicate"]),
-            ("A3", "KO", "Drug", 1)
-        )
-        self.assertEqual(wells[1][2], {
-            "position": "B3",
-            "strain": None,
-            "treatment": None,
-            "replicate": None
-        })
-
-    def test_keeps_replicate_numbers_when_a_group_crosses_plates(self):
-        layouts = build_plate_layout(
-            [{
-                "strain": "WT",
-                "treatment": "Control",
-                "technical_replicates": 5
-            }, {
-                "strain": "KO",
-                "treatment": "Drug",
-                "technical_replicates": 3
-            }],
-            rows=2,
-            columns=3
-        )
-
-        self.assertEqual([layout["label"] for layout in layouts], [
-            "Plate 1",
-            "Plate 2"
-        ])
-        self.assertEqual(layouts[0]["rows"][1][2]["replicate"], 1)
-        self.assertEqual(layouts[1]["rows"][0][0]["replicate"], 2)
-        self.assertEqual(layouts[1]["rows"][0][0]["strain"], "KO")
-        self.assertEqual(layouts[1]["rows"][0][0]["treatment"], "Drug")
-        self.assertEqual(layouts[1]["rows"][0][1]["replicate"], 3)
-
-    def test_supports_ninety_six_well_coordinates(self):
-        layouts = build_plate_layout(
-            [{
-                "strain": "WT",
-                "treatment": "Control",
-                "technical_replicates": 96
-            }],
-            rows=8,
-            columns=12
-        )
-
-        self.assertEqual(len(layouts), 1)
-        self.assertEqual(layouts[0]["rows"][0][0]["position"], "A1")
-        self.assertEqual(layouts[0]["rows"][7][11]["position"], "H12")
-        self.assertEqual(layouts[0]["rows"][7][11]["replicate"], 96)
-
-    def test_supports_dish_labels(self):
-        layouts = build_plate_layout(
-            [{
-                "strain": "WT",
-                "treatment": "Control",
-                "technical_replicates": 2
-            }],
-            rows=1,
-            columns=1,
-            container_label="Dish",
-            position_prefix="Dish"
-        )
-
-        self.assertEqual([layout["label"] for layout in layouts], [
-            "Dish 1",
-            "Dish 2"
-        ])
-        self.assertEqual(layouts[1]["rows"][0][0]["position"], "Dish 2")
-        self.assertEqual(layouts[1]["rows"][0][0]["replicate"], 2)
+    def test_invalid_assignments_are_rejected(self):
+        invalid = [
+            {"format": "24", "wells": {"E1": {"cell": "WT", "treatment": "Drug"}}},
+            {"format": "24", "wells": {"A7": {"cell": "WT", "treatment": "Drug"}}},
+            {"format": "24", "wells": {"A1": {"cell": " ", "treatment": "Drug"}}},
+            {"format": "24", "wells": {"A1": {"cell": "", "treatment": ""}}},
+            {"format": "24", "wells": {"A1": {"cell": "WT"}}},
+            {"format": "unsupported", "wells": {}},
+        ]
+        for plate in invalid:
+            with self.subTest(plate=plate), self.assertRaises(ValueError):
+                build_manual_plate_layouts([plate])
 
 
 if __name__ == "__main__":

@@ -19,7 +19,10 @@ from jetprime_calculations import (
     calculate_group_master_mix,
     calculate_number_of_plates
 )
-from plate_layout import build_plate_layout
+from plate_layout import PLATE_FORMATS, build_manual_plate_layouts
+from cdna_calculations import CdnaCalculations, CdnaCalculationError
+from cdna_document import generate_cdna_protocol
+from dilution_calculations import DilutionCalculations, DilutionCalculationError
 
 app = Flask(__name__)
 
@@ -307,7 +310,7 @@ def new_protocol():
 
 @app.route("/experiment")
 def experiment_builder():
-    return render_template("experiment_builder.html")
+    return render_template("experiment_builder.html", plate_formats=PLATE_FORMATS)
 
 
 def _validate_experiment(data, require_complete=False):
@@ -351,6 +354,28 @@ def _validate_experiment(data, require_complete=False):
                 contexts.append(_transfection_response(method_id, form, "POST", True))
             except ValueError as exc:
                 raise ValueError(f"Step {index}: {exc}") from exc
+        elif step.get("type") == "plate_layout":
+            try:
+                layouts = build_manual_plate_layouts(step.get("plates"))
+            except ValueError as exc:
+                raise ValueError(f"Step {index}: {exc}") from exc
+            for key, assignment_key in (("cell_types", "cell"), ("treatments", "treatment")):
+                if key not in step:
+                    continue
+                values = step[key]
+                if (not isinstance(values, list) or
+                        any(not isinstance(value, str) or not value.strip() for value in values) or
+                        len(values) != len(set(values))):
+                    raise ValueError(f"Step {index}: invalid {key.replace('_', ' ')} list.")
+                for plate in step["plates"]:
+                    if any(assignment[assignment_key] and assignment[assignment_key] not in values
+                           for assignment in plate["wells"].values()):
+                        raise ValueError(
+                            f"Step {index}: every assigned {assignment_key} must be in its list."
+                        )
+            if require_complete and not layouts:
+                raise ValueError(f"Step {index}: add at least one plate.")
+            contexts.append(layouts)
         else:
             raise ValueError(f"Step {index}: unknown step type.")
     return contexts
@@ -816,14 +841,6 @@ def _transfection_response(method_id, form, request_method, return_context=False
                 "manufacturer_procedure_confirmations"
             ]
         }
-        layout_settings = culture_format_settings["layout"]
-        protocol_context["plate_layouts"] = build_plate_layout(
-            experimental_groups,
-            rows=layout_settings["rows"],
-            columns=layout_settings["columns"],
-            container_label=layout_settings["container_label"],
-            position_prefix=layout_settings.get("position_prefix")
-        )
         protocol_context["procedure_steps"] = (
             build_hbs_procedure(protocol_context)
             if method_id == "hbs"
@@ -895,6 +912,209 @@ def _transfection_response(method_id, form, request_method, return_context=False
         culture_format=culture_format,
         culture_format_settings=culture_format_settings,
         culture_unit_count=culture_unit_count,
+        error_message=error_message
+    )
+
+
+@app.route("/cdna", methods=["GET", "POST"])
+def cdna_synthesis():
+    """Handle cDNA synthesis protocol generation."""
+    error_message = ""
+    rna_samples = []
+    rna_total_volume = "14"
+    rna_amount_ng = "500"
+    primer_type = "random"
+    excess_percent = "10"
+    summary = None
+    calculations_complete = False
+
+    if request.method == "POST":
+        try:
+            # Get form data
+            rna_total_volume = request.form.get("rna_total_volume", "14").strip()
+            rna_amount_ng = request.form.get("rna_amount_ng", "500").strip()
+            primer_type = request.form.get("primer_type", "random").strip()
+            excess_percent = request.form.get("excess_percent", "10").strip()
+
+            # Parse RNA samples
+            sample_names = request.form.getlist("sample_names[]")
+            sample_concentrations = request.form.getlist("sample_concentrations[]")
+
+            # Clean up and validate samples
+            if len(sample_names) != len(sample_concentrations):
+                raise ValueError("Each RNA sample needs a name and concentration.")
+            for name, conc in zip(sample_names, sample_concentrations):
+                name = name.strip()
+                conc = conc.strip()
+                rna_samples.append({"name": name, "concentration": conc})
+
+            for sample in rna_samples:
+                if not sample["name"] or not sample["concentration"]:
+                    raise ValueError("Each RNA sample needs a name and concentration.")
+                try:
+                    sample["concentration"] = float(sample["concentration"])
+                except ValueError:
+                    raise ValueError(f"Invalid concentration for '{sample['name']}'.")
+
+            if not rna_samples:
+                raise ValueError("Enter at least one RNA sample with name and concentration.")
+
+            # Validate other inputs
+            if not rna_total_volume:
+                raise ValueError("Enter the RNA total volume in DDW.")
+
+            try:
+                rna_volume_float = float(rna_total_volume)
+            except ValueError:
+                raise ValueError("RNA volume must be a number.")
+
+            if primer_type not in ("random", "poly_dt"):
+                raise ValueError("Select a valid primer type.")
+
+            try:
+                excess_float = float(excess_percent)
+            except ValueError:
+                raise ValueError("Excess percent must be a number.")
+
+            if excess_float < 0:
+                raise ValueError("Excess percent cannot be negative.")
+            try:
+                rna_amount_float = float(rna_amount_ng)
+            except ValueError:
+                raise ValueError("RNA amount must be a number.")
+
+            # Calculate
+            calc = CdnaCalculations(
+                num_samples=len(rna_samples),
+                rna_total_volume=rna_volume_float,
+                primer_type=primer_type,
+                excess_percent=excess_float,
+                rna_samples=rna_samples,
+                rna_amount_ng=rna_amount_float,
+            )
+            summary = calc.summarize()
+            calculations_complete = True
+
+        except (CdnaCalculationError, ValueError) as exc:
+            error_message = str(exc)
+
+        # Handle Word document export
+        if request.form.get("action") == "download_docx" and summary:
+            doc = generate_cdna_protocol(len(rna_samples), float(rna_total_volume), calc)
+            bytes_io = io.BytesIO()
+            doc.save(bytes_io)
+            bytes_io.seek(0)
+            return send_file(
+                bytes_io,
+                mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                as_attachment=True,
+                download_name=f"cDNA_synthesis_{len(rna_samples)}_samples.docx"
+            )
+
+    return render_template(
+        "cdna_template.html",
+        rna_samples=rna_samples,
+        rna_total_volume=rna_total_volume,
+        rna_amount_ng=rna_amount_ng,
+        primer_type=primer_type,
+        excess_percent=excess_percent,
+        summary=summary,
+        calculations_complete=calculations_complete,
+        error_message=error_message
+    )
+
+
+@app.route("/dilution", methods=["GET", "POST"])
+def nucleic_acid_dilution():
+    """Handle nucleic acid dilution calculations."""
+    error_message = ""
+    calculations_complete = False
+    results = []
+    num_samples = 1
+    samples = []
+
+    if request.method == "POST":
+        action = request.form.get("action", "").strip()
+        
+        try:
+            num_samples = int(request.form.get("num_samples", "1"))
+            if num_samples < 1 or num_samples > 20:
+                raise ValueError("Number of samples must be between 1 and 20")
+        except ValueError as e:
+            error_message = f"Invalid number of samples: {str(e)}"
+            num_samples = 1
+
+        # Collect sample data
+        samples = []
+        for i in range(num_samples):
+            sample_name = request.form.get(f"sample_{i}_name", "").strip()
+            c1_str = request.form.get(f"sample_{i}_c1", "").strip()
+            c2_str = request.form.get(f"sample_{i}_c2", "").strip()
+            v2_str = request.form.get(f"sample_{i}_v2", "").strip()
+
+            if sample_name or c1_str or c2_str or v2_str:
+                samples.append({
+                    "name": sample_name,
+                    "c1": c1_str,
+                    "c2": c2_str,
+                    "v2": v2_str
+                })
+
+        if action == "calculate" and samples and not error_message:
+            try:
+                # Prepare samples for calculation
+                calc_samples = []
+                for sample in samples:
+                    if sample["name"] and sample["c1"] and sample["c2"] and sample["v2"]:
+                        calc_samples.append({
+                            "name": sample["name"],
+                            "c1": float(sample["c1"]),
+                            "c2": float(sample["c2"]),
+                            "v2": float(sample["v2"])
+                        })
+
+                if not calc_samples:
+                    error_message = "Please fill in all fields for at least one sample"
+                else:
+                    calc = DilutionCalculations(calc_samples)
+                    results = calc.calculate_all_dilutions()
+                    calculations_complete = True
+
+            except DilutionCalculationError as e:
+                error_message = f"Calculation error: {str(e)}"
+            except ValueError as e:
+                error_message = f"Invalid input: {str(e)}"
+
+        elif action == "download" and results:
+            # Generate downloadable text file
+            try:
+                calc_samples = [
+                    {
+                        "name": result["name"],
+                        "c1": result["c1"],
+                        "c2": result["c2"],
+                        "v2": result["v2"]
+                    }
+                    for result in results
+                ]
+                calc = DilutionCalculations(calc_samples)
+                instructions = calc.get_instructions()
+
+                return send_file(
+                    io.BytesIO(instructions.encode('utf-8')),
+                    mimetype="text/plain",
+                    as_attachment=True,
+                    download_name="dilution_instructions.txt"
+                )
+            except Exception as e:
+                error_message = f"Download error: {str(e)}"
+
+    return render_template(
+        "dilution_template.html",
+        num_samples=num_samples,
+        samples=samples,
+        results=results,
+        calculations_complete=calculations_complete,
         error_message=error_message
     )
 

@@ -1,10 +1,17 @@
 # wis-python-course-assignments
 My assignments for the Weizmann Python course.
 
+LabProtocol's **cDNA Synthesis** workflow calculates RNA and DDW volumes for
+a chosen RNA mass per sample (typically 200–500 ng), bringing each sample to
+14 µL. Select random hexamer or poly-dT primers for the 6 µL cDNA mix; the
+app includes 0.5 µL RNase inhibitor per reaction after the enzyme. The mix
+includes at least two extra reactions and can be exported with the RNA
+preparations and thermal cycler program as a Word document.
+
 In LabProtocol, expand **Cell Transfection** to choose a transfection type
 on the same page.
 
-Choose **Build a complete experiment** to enter a name, background, aim and
+Choose **Build a complete experiment** to enter a name, background and aim, and
 overall method, then add and reorder configured transfection protocols and
 user-written custom steps. Generate each transfection protocol and select
 **Add this protocol to the experiment** to include it. Edit a transfection
@@ -15,6 +22,21 @@ recalculated using the current app version and should be reviewed again.
 Download the combined Word
 document separately. Custom steps are not generated or validated by the app;
 review them and confirm compatibility between all steps before use.
+
+Add a **plate layout** experiment step to choose plate formats and quantities
+and define separate lists of cell types and treatments. Assign either
+independently to selected wells, rows or columns; missing values are marked
+as not assigned in the layout and Word document.
+Open multiple input fields for each list, fill them in, and use **Add all**
+to add the entries together. Filled fields must be added or cleared before
+saving an editable file or exporting.
+Click individual wells or drag between wells to select or deselect a
+rectangular area. Dragging from a selected well removes the area from the
+selection; dragging from an unselected well adds it.
+Layouts are saved in the editable experiment file and illustrated in its Word
+document. They are independent of transfection calculations: check that well
+assignments and calculated quantities agree. Individual transfection
+protocols no longer create an automatic well layout.
 
 LabProtocol also supports jetPEI/PEI transfection using the supplied laboratory
 protocols. The 10 cm workflow uses 250 µL Opti-MEM per tube in place of the

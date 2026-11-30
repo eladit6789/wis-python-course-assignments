@@ -371,7 +371,7 @@ class JetPrimeRouteTests(unittest.TestCase):
             response.data
         )
 
-    def test_multi_plate_layout_preserves_group_replicate_numbers(self):
+    def test_transfection_keeps_plate_count_without_assigning_wells(self):
         response = self.client.post("/jetprime", data={
             "stage": "download_docx",
             "strains": ["WT", "KO"],
@@ -385,88 +385,13 @@ class JetPrimeRouteTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         document = Document(BytesIO(response.data))
-        plate_labels = [
-            paragraph.text for paragraph in document.paragraphs
-            if paragraph.style.name == "Heading 2"
-            and paragraph.text.startswith("Plate ")
-        ]
-        self.assertEqual(plate_labels, ["Plate 1", "Plate 2"])
+        self.assertNotIn("Plate Layout", "\n".join(p.text for p in document.paragraphs))
         overview = {
             row.cells[0].text: row.cells[1].text
             for row in document.tables[0].rows
         }
         self.assertEqual(overview["Experimental wells"], "8")
         self.assertEqual(overview["Plates or dishes required"], "2 plates")
-        plate_tables = document.tables[1:3]
-        self.assertEqual(len(plate_tables), 2)
-        self.assertEqual(
-            plate_tables[0].cell(1, 2).text,
-            "B3\nKO\nControl\nRep 1"
-        )
-        self.assertEqual(
-            plate_tables[1].cell(0, 0).text,
-            "A1\nKO\nControl\nRep 2"
-        )
-        self.assertEqual(
-            plate_tables[1].cell(0, 1).text,
-            "A2\nKO\nControl\nRep 3"
-        )
-
-    def test_ninety_six_well_layout_is_split_into_readable_panels(self):
-        response = self.client.post("/jetprime", data={
-            "stage": "download_docx",
-            "strains": ["WT"],
-            "treatments": ["Control"],
-            "technical_replicates": "1",
-            "group_replicates_0": "96",
-            "culture_format": "96_well_plate",
-            "include_checklist": "false"
-        })
-
-        self.assertEqual(response.status_code, 200)
-        document = Document(BytesIO(response.data))
-        self.assertIn("Columns 1–6", [p.text for p in document.paragraphs])
-        self.assertIn("Columns 7–12", [p.text for p in document.paragraphs])
-        left_panel, right_panel = document.tables[1:3]
-        self.assertEqual(
-            (len(left_panel.rows), len(left_panel.columns)),
-            (8, 6)
-        )
-        for layout_table in (left_panel, right_panel):
-            borders = layout_table._tbl.tblPr.find(qn("w:tblBorders"))
-            self.assertTrue(all(
-                edge.get(qn("w:color")) == "000000"
-                for edge in borders
-            ))
-        self.assertEqual(
-            right_panel.cell(7, 5).text,
-            "H12\nWT\nControl\nRep 96"
-        )
-
-    def test_twelve_and_twenty_four_well_layout_dimensions(self):
-        for culture_format, expected_rows, expected_columns in (
-            ("12_well_plate", 3, 4),
-            ("24_well_plate", 4, 6)
-        ):
-            with self.subTest(culture_format=culture_format):
-                response = self.client.post("/jetprime", data={
-                    "stage": "download_docx",
-                    "strains": ["WT"],
-                    "treatments": ["Control"],
-                    "technical_replicates": "1",
-                    "group_replicates_0": "1",
-                    "culture_format": culture_format,
-                    "include_checklist": "false"
-                })
-
-                self.assertEqual(response.status_code, 200)
-                document = Document(BytesIO(response.data))
-                layout = document.tables[1]
-                self.assertEqual(
-                    (len(layout.rows), len(layout.columns)),
-                    (expected_rows, expected_columns)
-                )
-
     def test_valid_submission_shows_per_treatment_master_mix(self):
         response = self.client.post("/jetprime", data={
             "stage": "save_nucleic_acids",
@@ -861,9 +786,8 @@ class JetPrimeRouteTests(unittest.TestCase):
             heading_one_text,
             [
                 "1. Experimental Overview",
-                "2. Plate Layout",
-                "3. Reagent Preparation",
-                "4. Procedure"
+                "2. Reagent Preparation",
+                "3. Procedure"
             ]
         )
         document_text = "\n".join(
@@ -881,8 +805,7 @@ class JetPrimeRouteTests(unittest.TestCase):
         self.assertIn("Technical replicates per group", document_text)
         self.assertIn("Experimental wells", document_text)
         self.assertIn("Plates or dishes required", document_text)
-        self.assertIn("A1", document_text)
-        self.assertIn("Rep 1", document_text)
+        self.assertNotIn("Plate Layout", document_text)
         self.assertIn(
             "Prepare a separate mixture for each treatment.",
             document_text
@@ -940,14 +863,7 @@ class JetPrimeRouteTests(unittest.TestCase):
             overview_rows["Technical replicates per group"],
             "WT / GFP: 2"
         )
-        layout_table = document.tables[1]
-        self.assertEqual(len(layout_table.rows), 2)
-        self.assertEqual(len(layout_table.columns), 3)
-        self.assertEqual(layout_table.cell(0, 0).text, "A1\nWT\nGFP\nRep 1")
-        self.assertEqual(layout_table.cell(0, 1).text, "A2\nWT\nGFP\nRep 2")
-        self.assertEqual(layout_table.cell(1, 2).text, "B3\nEmpty")
-
-        reagent_table = document.tables[2]
+        reagent_table = document.tables[1]
         self.assertEqual(
             [cell.text for cell in reagent_table.rows[0].cells],
             [

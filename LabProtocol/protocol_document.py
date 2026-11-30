@@ -140,12 +140,9 @@ def _add_layout_cell(cell, well, font_size):
     position = paragraph.add_run(well["position"])
     position.bold = True
     lines = [position]
-    if well["strain"] is not None:
-        for text in (
-            well["strain"],
-            well["treatment"],
-            f'Rep {well["replicate"]}'
-        ):
+    if well["strain"] is not None or well["treatment"] is not None:
+        for text in (well["strain"] or "Cell type not assigned",
+                     well["treatment"] or "Treatment not assigned"):
             lines[-1].add_break()
             line = paragraph.add_run(text)
             lines.append(line)
@@ -159,7 +156,7 @@ def _add_layout_cell(cell, well, font_size):
         run.font.color.rgb = _BLACK
 
 
-def _add_plate_layout(document, plate_layouts, available_width):
+def add_plate_layout(document, plate_layouts, available_width):
     for plate in plate_layouts:
         document.add_heading(plate["label"], level=2)
         column_count = plate["column_count"]
@@ -362,10 +359,7 @@ def create_protocol_document(protocol):
     document.add_heading("1. Experimental Overview", level=1)
     _add_experimental_overview(document, protocol, available_width)
 
-    document.add_heading("2. Plate Layout", level=1)
-    _add_plate_layout(document, protocol["plate_layouts"], available_width)
-
-    document.add_heading("3. Reagent Preparation", level=1)
+    document.add_heading("2. Reagent Preparation", level=1)
     for mix_number, config in enumerate(protocol["treatment_configs"], start=1):
         document.add_heading(
             f'Master Mix {mix_number} – {config["treatment"]}',
@@ -392,7 +386,7 @@ def create_protocol_document(protocol):
             protocol.get("method_id") == "hbs"
         )
 
-    document.add_heading("4. Procedure", level=1)
+    document.add_heading("3. Procedure", level=1)
     _add_procedure(document, protocol["procedure_steps"])
     if protocol.get("method_id") in ("hbs", "jetpei"):
         document.add_heading("Confirm before use", level=2)
