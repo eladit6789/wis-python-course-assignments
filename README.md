@@ -1,6 +1,14 @@
 # wis-python-course-assignments
 My assignments for the Weizmann Python course.
 
+Under **RNA Isolation**, the Direct-zol RNA Miniprep workflow covers samples
+already lysed in TRIzol or a compatible reagent. Enter a shared lysate volume
+and sample count, choose an elution volume and whether to include the
+recommended DNase treatment, then calculate or download the Word protocol.
+Quantities are totals without excess; sample lysis is not calculated. Check
+the supplied kit manual and safety procedures before use. Phenol-chloroform
+is a separate method and is not included in this workflow.
+
 LabProtocol's **cDNA Synthesis** workflow calculates RNA and DDW volumes for
 a chosen RNA mass per sample (typically 200–500 ng), bringing each sample to
 14 µL. Select random hexamer or poly-dT primers for the 6 µL cDNA mix; the

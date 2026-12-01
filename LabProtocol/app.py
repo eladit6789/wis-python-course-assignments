@@ -23,6 +23,7 @@ from plate_layout import PLATE_FORMATS, build_manual_plate_layouts
 from cdna_calculations import CdnaCalculations, CdnaCalculationError
 from cdna_document import generate_cdna_protocol
 from dilution_calculations import DilutionCalculations, DilutionCalculationError
+from direct_zol import build_direct_zol_protocol, create_direct_zol_document
 
 app = Flask(__name__)
 
@@ -1021,6 +1022,43 @@ def cdna_synthesis():
         summary=summary,
         calculations_complete=calculations_complete,
         error_message=error_message
+    )
+
+
+@app.route("/rna-isolation/direct-zol", methods=["GET", "POST"])
+def direct_zol():
+    """Generate an RNA isolation protocol for samples already lysed in TRIzol."""
+    values = {"num_samples": "1", "lysate_volume": "400", "elution_volume": "50", "dnase": "yes"}
+    protocol = None
+    error_message = ""
+    if request.method == "POST":
+        values = {key: request.form.get(key, "").strip() for key in values}
+        try:
+            try:
+                num_samples = int(values["num_samples"])
+                lysate_volume = float(values["lysate_volume"])
+                elution_volume = float(values["elution_volume"])
+            except ValueError:
+                raise ValueError("Enter a whole sample count and numeric volumes.")
+            if values["dnase"] not in ("yes", "no"):
+                raise ValueError("Select whether to include DNase treatment.")
+            protocol = build_direct_zol_protocol(
+                num_samples, lysate_volume, elution_volume, values["dnase"] == "yes"
+            )
+            if request.form.get("action") == "download_docx":
+                output = io.BytesIO()
+                create_direct_zol_document(protocol).save(output)
+                output.seek(0)
+                return send_file(
+                    output,
+                    mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    as_attachment=True,
+                    download_name="direct_zol_rna_isolation.docx",
+                )
+        except ValueError as exc:
+            error_message = str(exc)
+    return render_template(
+        "direct_zol.html", values=values, protocol=protocol, error_message=error_message
     )
 
 
