@@ -26,6 +26,16 @@
     }
 
     function showError(text) {
+        message.className = "error";
+        message.setAttribute("role", "alert");
+        message.textContent = text;
+        message.hidden = false;
+        message.scrollIntoView({ block: "nearest" });
+    }
+
+    function showStatus(text) {
+        message.className = "success";
+        message.setAttribute("role", "status");
         message.textContent = text;
         message.hidden = false;
         message.scrollIntoView({ block: "nearest" });
@@ -572,8 +582,14 @@
             listInputs = {};
             if (!saveDraft()) throw new Error("Could not save the opened file in this tab.");
             sessionStorage.removeItem(pendingKey);
-            message.hidden = true;
             render();
+            const stepCount = draft.steps.length;
+            const stepLabel = stepCount === 1 ? "step" : "steps";
+            showStatus(
+                stepCount
+                    ? `Opened "${draft.name}" with ${stepCount} ${stepLabel}. Review the steps above.`
+                    : `Opened "${draft.name}", but this file contains no experiment steps.`
+            );
         } catch (error) {
             showError("Could not open the experiment file: " + error.message);
         } finally {
