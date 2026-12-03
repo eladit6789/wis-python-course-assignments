@@ -9,7 +9,7 @@ from werkzeug.datastructures import MultiDict
 from werkzeug.utils import secure_filename
 
 from hbs_calculations import calculate_hbs_master_mix
-from hbs_procedure import build_hbs_procedure
+from hbs_procedure import build_hbs_methods_summary, build_hbs_procedure
 from jetpei_calculations import calculate_jetpei_master_mix
 from jetpei_procedure import build_jetpei_procedure
 from jetprime_procedure import build_jetprime_procedure
@@ -849,6 +849,10 @@ def _transfection_response(method_id, form, request_method, return_context=False
             if method_id == "jetpei"
             else build_jetprime_procedure(protocol_context, manufacturer_settings)
         )
+        if method_id == "hbs":
+            protocol_context["methods_summary"] = build_hbs_methods_summary(
+                protocol_context
+            )
         protocol_context["procedure_source"] = {
             "label": manufacturer_protocol["source_label"],
             "status": manufacturer_protocol["source_status"]

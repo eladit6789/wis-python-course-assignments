@@ -28,6 +28,26 @@ class DnaCalculatorAppTests(unittest.TestCase):
                 self.assertIn(message.encode(), response.data)
                 self.assertNotIn(b"Nucleotide percentages", response.data)
 
+    def test_pasted_whitespace_and_single_fasta_record(self):
+        for sequence in ("AC GT\nAC", ">sample description\r\nac gt\r\nac"):
+            with self.subTest(sequence=sequence):
+                response = self.client.post("/", data={"sequence": sequence})
+                self.assertIn(b"Nucleotide percentages", response.data)
+                self.assertIn(b"33.33%", response.data)
+                self.assertIn(b"50.00%", response.data)
+
+    def test_rejects_empty_or_multiple_fasta_records(self):
+        for sequence, message in (
+            (">sample\n  \n", "The DNA sequence cannot be empty."),
+            (">one\nACGT\n>two\nACGT", "Enter only one FASTA record"),
+            ("ACGT\n>late\nACGT", "Enter only one FASTA record"),
+            (">sample\nAC GN", "Invalid DNA characters: N"),
+        ):
+            with self.subTest(sequence=sequence):
+                response = self.client.post("/", data={"sequence": sequence})
+                self.assertIn(message.encode(), response.data)
+                self.assertNotIn(b"Nucleotide percentages", response.data)
+
 
 if __name__ == "__main__":
     unittest.main()

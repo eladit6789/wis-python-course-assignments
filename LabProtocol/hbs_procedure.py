@@ -10,6 +10,45 @@ def _volume(value):
     return f"{value:.10g}"
 
 
+def build_hbs_methods_summary(protocol):
+    groups = "; ".join(
+        f'{group["strain"]} / {group["treatment"]} '
+        f'({group["technical_replicates"]} wells)'
+        for group in protocol["experimental_groups"]
+    )
+    treatment_details = []
+    for config in protocol["treatment_configs"]:
+        nucleic_acids = ", ".join(
+            f'{acid["name"]} ({_volume(acid["amount_per_well_ng"])} ng)'
+            for acid in config["master_mix"]["nucleic_acids"]
+        )
+        treatment_details.append(
+            f'{config["treatment"]} ({config["number_of_wells"]} wells: '
+            f'{nucleic_acids})'
+        )
+
+    incubation = protocol["incubation_time_hours"]
+    incubation_description = (
+        f'After transfection, cells were incubated for {_volume(incubation)} '
+        f'hours at {_volume(protocol["temperature_celsius"])} °C and '
+        f'{_volume(protocol["co2_percent"])}% CO₂ before harvest.'
+        if incubation is not None
+        else "The post-transfection incubation duration was not specified."
+    )
+    return (
+        f'For {groups}, cells were seeded in '
+        f'{protocol["culture_format_settings"]["label"]} at 45,000 cells '
+        "per well in 1 mL of medium, targeting approximately 40% confluence "
+        "at transfection. For each treatment "
+        f'({"; ".join(treatment_details)}), nucleic acids were combined with '
+        "DDW and 5 µL of 2.5 M CaCl₂ per well, then 50 µL of 2× HBS was added "
+        "dropwise while vortexing; 100 µL of each mixture was added to each "
+        f"well. {incubation_description} At harvest, wells were washed with "
+        "0.5 mL cold PBS, lysed in 100 µL 1× RLB, and shaken for 5 minutes; "
+        "luciferase activity was measured using a luminescence assay."
+    )
+
+
 def build_hbs_procedure(protocol):
     steps = [
         _step(

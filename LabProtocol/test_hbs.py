@@ -7,7 +7,7 @@ from werkzeug.datastructures import MultiDict
 
 from app import app
 from hbs_calculations import calculate_hbs_master_mix
-from hbs_procedure import build_hbs_procedure
+from hbs_procedure import build_hbs_methods_summary, build_hbs_procedure
 
 
 class HiddenFormParser(HTMLParser):
@@ -82,6 +82,47 @@ class HbsCalculationTests(unittest.TestCase):
         self.assertIn("5. Add 2.5 M CaCl2", additions[4])
         self.assertFalse(any("pGEM" in item for item in additions))
 
+    def test_methods_summary_uses_entered_groups_doses_and_incubation(self):
+        mix = calculate_hbs_master_mix(example_acids(), 5, 0, 1000, 500)
+        summary = build_hbs_methods_summary({
+            "experimental_groups": [{
+                "strain": "WT", "treatment": "Reporter",
+                "technical_replicates": 5
+            }],
+            "treatment_configs": [{
+                "treatment": "Reporter", "number_of_wells": 5,
+                "master_mix": mix
+            }],
+            "culture_format_settings": {"label": "24-well plate"},
+            "incubation_time_hours": 24,
+            "temperature_celsius": 37,
+            "co2_percent": 5,
+        })
+        self.assertIn("WT / Reporter (5 wells)", summary)
+        self.assertIn("Firefly (50 ng), Renilla (30 ng), GFP (10 ng)", summary)
+        self.assertIn("5 µL of 2.5 M CaCl₂", summary)
+        self.assertIn("50 µL of 2× HBS", summary)
+        self.assertIn("incubated for 24 hours at 37 °C and 5% CO₂", summary)
+
+        summary_without_duration = build_hbs_methods_summary({
+            "experimental_groups": [{
+                "strain": "WT", "treatment": "Reporter",
+                "technical_replicates": 5
+            }],
+            "treatment_configs": [{
+                "treatment": "Reporter", "number_of_wells": 5,
+                "master_mix": mix
+            }],
+            "culture_format_settings": {"label": "24-well plate"},
+            "incubation_time_hours": None,
+            "temperature_celsius": 37,
+            "co2_percent": 5,
+        })
+        self.assertIn(
+            "incubation duration was not specified", summary_without_duration
+        )
+        self.assertNotIn("None hours", summary_without_duration)
+
 
 class HbsRouteTests(unittest.TestCase):
     def setUp(self):
@@ -123,6 +164,8 @@ class HbsRouteTests(unittest.TestCase):
             self.assertIn(b"250.000", response.data)
             self.assertIn(b"2.5 M CaCl2", response.data)
             self.assertNotIn(b"JetPRIME", response.data)
+        self.assertIn(b"Methods-style summary (draft)", response.data)
+        self.assertIn(b"Firefly (50 ng), Renilla (30 ng), GFP (10 ng)", response.data)
         self.assertIn(b'name="target_total_acid_ng" value="1000.0"', response.data)
         procedure_text = response.get_data(as_text=True)
         ordered_additions = [
@@ -151,7 +194,11 @@ class HbsRouteTests(unittest.TestCase):
             [p.text for p in doc.paragraphs]
             + [cell.text for table in doc.tables for row in table.rows for cell in row.cells]
         )
-        for value in ("203.9", "250", "2.5 M", "CaCl2", "2x HBS", "Day 3", "Confirm before use"):
+        for value in (
+            "203.9", "250", "2.5 M", "CaCl2", "2x HBS", "Day 3",
+            "Confirm before use", "Methods-style summary (draft)",
+            "Firefly (50 ng), Renilla (30 ng), GFP (10 ng)"
+        ):
             self.assertIn(value, text)
         positions = [text.index(addition) for addition in ordered_additions]
         self.assertEqual(positions, sorted(positions))

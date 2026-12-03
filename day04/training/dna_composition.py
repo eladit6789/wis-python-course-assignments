@@ -1,9 +1,21 @@
 from pathlib import Path
 
 
-def calculate_percentages(sequence):
-    """Calculate the percentage of each DNA base and of CG/AT bases."""
-    sequence = sequence.strip().upper()
+def normalize_sequence(sequence):
+    """Accept whitespace and an optional single FASTA header."""
+    sequence_lines = []
+    header_seen = False
+    for line in sequence.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(">"):
+            if header_seen or sequence_lines:
+                raise ValueError("Enter only one FASTA record, with its header first.")
+            header_seen = True
+        else:
+            sequence_lines.append(line)
+    sequence = "".join("".join(sequence_lines).split()).upper()
     if not sequence:
         raise ValueError("The DNA sequence cannot be empty.")
 
@@ -12,6 +24,12 @@ def calculate_percentages(sequence):
         raise ValueError(
             f"Invalid DNA characters: {', '.join(sorted(invalid_bases))}"
         )
+    return sequence
+
+
+def calculate_percentages(sequence):
+    """Calculate the percentage of each DNA base and of CG/AT bases."""
+    sequence = normalize_sequence(sequence)
 
     sequence_length = len(sequence)
     percentages = {
@@ -32,7 +50,7 @@ def main():
     except (OSError, ValueError) as error:
         raise SystemExit(f"Error: {error}") from error
 
-    print(f"DNA sequence: {sequence.strip().upper()}")
+    print(f"DNA sequence: {normalize_sequence(sequence)}")
     print("Nucleotide percentages:")
     for base in "ACGT":
         print(f"{base}: {percentages[base]:.2f}%")

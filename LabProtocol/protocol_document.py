@@ -359,6 +359,18 @@ def create_protocol_document(protocol):
     document.add_heading("1. Experimental Overview", level=1)
     _add_experimental_overview(document, protocol, available_width)
 
+    methods_summary = protocol.get("methods_summary")
+    if methods_summary:
+        document.add_heading("Methods-style summary (draft)", level=1)
+        document.add_paragraph(methods_summary)
+        note = document.add_paragraph()
+        note_run = note.add_run(
+            "Draft generated from the protocol inputs. Edit it to match the "
+            "experiment as performed; the HBS procedure is based on a "
+            "user-supplied example and requires confirmation."
+        )
+        note_run.italic = True
+
     document.add_heading("2. Reagent Preparation", level=1)
     for mix_number, config in enumerate(protocol["treatment_configs"], start=1):
         document.add_heading(

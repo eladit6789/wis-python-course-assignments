@@ -19,7 +19,7 @@
       <form action="{{ url_for('dna_calculator') }}" method="post">
         <label for="sequence"><strong>DNA sequence</strong></label>
         <textarea id="sequence" name="sequence" rows="5" required aria-describedby="sequence-help">{{ sequence }}</textarea>
-        <p class="muted" id="sequence-help">Use one continuous sequence containing only A, C, G, and T. Leading and trailing whitespace is ignored.</p>
+        <p class="muted" id="sequence-help">Enter one DNA sequence containing only A, C, G, and T. Spaces and line breaks are ignored; a single FASTA header is optional.</p>
         <button type="submit">Calculate composition <span aria-hidden="true">→</span></button>
       </form>
 

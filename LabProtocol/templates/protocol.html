@@ -134,6 +134,18 @@
         </table>
     </section>
 
+    {% if methods_summary %}
+    <section>
+        <h2>Methods-style summary (draft)</h2>
+        <p>{{ methods_summary }}</p>
+        <p><small>
+            Draft generated from the protocol inputs. Edit it to match the
+            experiment as performed; the HBS procedure is based on a
+            user-supplied example and requires confirmation.
+        </small></p>
+    </section>
+    {% endif %}
+
     <section>
         <h2>2. Treatment-Specific Master Mixes</h2>
         <p>

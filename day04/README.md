@@ -35,7 +35,7 @@ python day04/dna_app.py
 
 If `python` is not recognized on Windows, run `& $python day04\dna_app.py` in the same PowerShell session after setting `$python` as shown above.
 
-Open <http://127.0.0.1:5001> in a browser. Enter a sequence containing A, C, G, and T to see individual nucleotide percentages and combined CG/AT percentages. This app reuses the calculation function from `training/dna_composition.py`. It runs independently of the quiz app; both apps can be running at the same time.
+Open <http://127.0.0.1:5001> in a browser. Enter a sequence containing A, C, G, and T to see individual nucleotide percentages and combined CG/AT percentages. Spaces and line breaks are ignored, and one optional FASTA header is supported. Multiple FASTA records are rejected rather than combined. This app reuses the calculation function from `training/dna_composition.py`. It runs independently of the quiz app; both apps can be running at the same time.
 
 To run with a stable Flask session key, set `FLASK_SECRET_KEY` in your environment before starting the app. Without it, the app generates a temporary key each time it starts.
 
