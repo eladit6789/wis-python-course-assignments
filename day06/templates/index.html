@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Science Showdown — Start</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="panel">
+      <p class="eyebrow">THE SCIENCE ARCADE · DAY 06</p>
+      <h1>Science <span>Showdown</span></h1>
+      <p class="intro">Choose a quiz and take on five questions. NEW: Try speed mode for a timed challenge!</p>
+
+      {% if error %}
+        <p class="message error" role="alert">{{ error }}</p>
+      {% endif %}
+
+      <section class="quiz-option">
+        <h2>🚀 Speed Mode (NEW!)</h2>
+        <p>Answer questions against the clock. Choose your difficulty and compete for the highest score!</p>
+        <form action="{{ url_for('start_speed_game') }}" method="post">
+          <fieldset>
+            <legend>Difficulty Level</legend>
+            <div class="difficulty-group">
+              <label class="difficulty-option">
+                <input type="radio" name="difficulty" value="easy" checked>
+                <span class="difficulty-label">
+                  <strong>Easy</strong>
+                  <small>30s per question · 1x multiplier</small>
+                </span>
+              </label>
+              <label class="difficulty-option">
+                <input type="radio" name="difficulty" value="medium">
+                <span class="difficulty-label">
+                  <strong>Medium</strong>
+                  <small>15s per question · 1.5x multiplier</small>
+                </span>
+              </label>
+              <label class="difficulty-option">
+                <input type="radio" name="difficulty" value="hard">
+                <span class="difficulty-label">
+                  <strong>Hard</strong>
+                  <small>10s per question · 2x multiplier</small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Quiz Type</legend>
+            <label class="quiz-type-option">
+              <input type="radio" name="quiz_type" value="science" checked>
+              <span>Science Trivia</span>
+            </label>
+            <label class="quiz-type-option">
+              <input type="radio" name="quiz_type" value="history">
+              <span>Weizmann Institute History</span>
+            </label>
+          </fieldset>
+          <fieldset id="science-categories" style="display: block;">
+            <legend>Include science areas</legend>
+            {% for category in categories %}
+              <label class="category-option">
+                <input type="checkbox" name="categories" value="{{ category }}" checked>
+                <span>{{ category }}</span>
+              </label>
+            {% endfor %}
+          </fieldset>
+          <p class="muted">Science: {{ question_count }} questions · History: {{ history_question_count }} questions · 5 questions per round</p>
+          <button type="submit">Start speed mode challenge <span aria-hidden="true">⚡</span></button>
+        </form>
+      </section>
+
+      <section class="quiz-option">
+        <h2>Science trivia</h2>
+        <p>Choose science areas, then answer a mix of questions.</p>
+        <form action="{{ url_for('start_game') }}" method="post">
+          <input type="hidden" name="quiz_type" value="science">
+          <fieldset>
+            <legend>Include science areas</legend>
+            {% for category in categories %}
+              <label class="category-option">
+                <input type="checkbox" name="categories" value="{{ category }}" checked>
+                <span>{{ category }}</span>
+              </label>
+            {% endfor %}
+          </fieldset>
+          <p class="muted">{{ question_count }} questions available · 5 questions per round</p>
+          <button type="submit">Start science quiz <span aria-hidden="true">→</span></button>
+        </form>
+      </section>
+
+      <section class="quiz-option">
+        <h2>Weizmann Institute history</h2>
+        <p>Test your knowledge of the Institute's founding, Chaim Weizmann, and milestones.</p>
+        <p class="muted">{{ history_question_count }} questions available · 5 questions per round</p>
+        <form action="{{ url_for('start_game') }}" method="post">
+          <input type="hidden" name="quiz_type" value="history">
+          <button type="submit">Start history quiz <span aria-hidden="true">→</span></button>
+        </form>
+      </section>
+
+      <p class="old-game">The original command-line game is still available:
+        <code>python science_trivia.py</code>
+      </p>
+      <p class="old-game"><a href="http://127.0.0.1:5001/">Open the separate DNA composition calculator →</a></p>
+    </main>
+    <script>
+      // Show/hide science categories based on quiz type
+      const quizTypeRadios = document.querySelectorAll('input[name="quiz_type"]');
+      const scienceCategoriesFieldset = document.getElementById('science-categories');
+      
+      function updateCategoryVisibility() {
+        const selectedType = document.querySelector('input[name="quiz_type"]:checked').value;
+        scienceCategoriesFieldset.style.display = selectedType === 'science' ? 'block' : 'none';
+      }
+      
+      quizTypeRadios.forEach(radio => {
+        radio.addEventListener('change', updateCategoryVisibility);
+      });
+      
+      updateCategoryVisibility();
+    </script>
+  </body>
+</html>

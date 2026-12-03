@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Science Showdown — Question</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+      .timer {
+        font-size: 2em;
+        font-weight: bold;
+        text-align: center;
+        margin: 1em 0;
+        padding: 1em;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+      }
+      .timer.warning {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        animation: pulse 0.5s infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+      }
+      .difficulty-badge {
+        display: inline-block;
+        padding: 0.25em 0.75em;
+        border-radius: 20px;
+        font-size: 0.9em;
+        margin-right: 0.5em;
+      }
+      .difficulty-easy {
+        background: #d4edda;
+        color: #155724;
+      }
+      .difficulty-medium {
+        background: #fff3cd;
+        color: #856404;
+      }
+      .difficulty-hard {
+        background: #f8d7da;
+        color: #721c24;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <p class="eyebrow">SPEED MODE · QUESTION {{ question_number }} OF {{ total_questions }}</p>
+          <span class="difficulty-badge difficulty-{{ difficulty }}">{{ difficulty | upper }}</span>
+        </div>
+      </div>
+
+      <div class="timer" id="timer">{{ time_per_question }}.0s</div>
+
+      <h2>{{ question['category'] }}</h2>
+      <p>{{ question['question'] }}</p>
+
+      <form action="{{ url_for('submit_speed_answer') }}" method="post">
+        <input type="hidden" name="question_index" value="{{ question_number - 1 }}">
+        <input type="hidden" id="time_taken" name="time_taken" value="0">
+
+        <fieldset>
+          <legend>Choose your answer</legend>
+          {% for choice, text in question['choices'] %}
+            <label class="answer-option">
+              <input type="radio" name="answer" value="{{ choice }}" required>
+              <span><strong>{{ choice }}.</strong> {{ text }}</span>
+            </label>
+          {% endfor %}
+        </fieldset>
+
+        <button type="submit" id="submit-btn" disabled>Submit answer</button>
+        <p class="muted">Time taken: <span id="time-display">0.0</span>s</p>
+      </form>
+    </main>
+
+    <script>
+      const timePerQuestion = {{ time_per_question }};
+      const questionNumber = {{ question_number }};
+      const totalQuestions = {{ total_questions }};
+      const difficulty = "{{ difficulty }}";
+      
+      let startTime = Date.now();
+      let submitBtn = document.getElementById('submit-btn');
+      let timerDisplay = document.getElementById('timer');
+      let timeDisplay = document.getElementById('time-display');
+      let timeTakenInput = document.getElementById('time_taken');
+      let form = document.querySelector('form');
+      
+      function updateTimer() {
+        let elapsedSeconds = (Date.now() - startTime) / 1000;
+        let remainingSeconds = timePerQuestion - elapsedSeconds;
+        
+        if (remainingSeconds <= 0) {
+          remainingSeconds = 0;
+          submitBtn.disabled = false;
+          timerDisplay.classList.add('warning');
+          timerDisplay.textContent = 'Time\'s up!';
+          form.submit();
+          return;
+        }
+        
+        // Show warning when less than 5 seconds
+        if (remainingSeconds < 5) {
+          timerDisplay.classList.add('warning');
+        }
+        
+        timerDisplay.textContent = remainingSeconds.toFixed(1) + 's';
+        timeDisplay.textContent = elapsedSeconds.toFixed(1);
+        timeTakenInput.value = elapsedSeconds.toFixed(2);
+        
+        // Enable submit button after answer is selected
+        if (document.querySelector('input[name="answer"]:checked')) {
+          submitBtn.disabled = false;
+        }
+        
+        setTimeout(updateTimer, 100);
+      }
+      
+      // Update time display when answer is selected
+      document.querySelectorAll('input[name="answer"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+          submitBtn.disabled = false;
+          timeTakenInput.value = ((Date.now() - startTime) / 1000).toFixed(2);
+        });
+      });
+      
+      // Handle form submission
+      form.addEventListener('submit', (e) => {
+        timeTakenInput.value = ((Date.now() - startTime) / 1000).toFixed(2);
+      });
+      
+      // Start timer
+      updateTimer();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Science Showdown — Speed Mode Results</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+      .score-display {
+        font-size: 3em;
+        font-weight: bold;
+        text-align: center;
+        color: #667eea;
+        margin: 0.5em 0;
+      }
+      .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1em;
+        margin: 2em 0;
+      }
+      .stat-card {
+        background: #f8f9fa;
+        padding: 1.5em;
+        border-radius: 8px;
+        text-align: center;
+        border-left: 4px solid #667eea;
+      }
+      .stat-card h3 {
+        margin: 0;
+        font-size: 0.9em;
+        color: #666;
+        text-transform: uppercase;
+      }
+      .stat-value {
+        font-size: 2em;
+        font-weight: bold;
+        color: #333;
+        margin: 0.25em 0;
+      }
+      .review-item {
+        margin: 2em 0;
+        padding: 1.5em;
+        background: #f8f9fa;
+        border-left: 4px solid #ddd;
+        border-radius: 4px;
+      }
+      .review-item.correct {
+        border-left-color: #28a745;
+        background: #d4edda;
+      }
+      .review-item.incorrect {
+        border-left-color: #dc3545;
+        background: #f8d7da;
+      }
+      .review-time {
+        display: inline-block;
+        background: #667eea;
+        color: white;
+        padding: 0.25em 0.5em;
+        border-radius: 4px;
+        font-size: 0.9em;
+        margin-left: 0.5em;
+      }
+      .difficulty-badge {
+        display: inline-block;
+        padding: 0.25em 0.75em;
+        border-radius: 20px;
+        font-size: 0.9em;
+        margin-right: 0.5em;
+      }
+      .difficulty-easy {
+        background: #d4edda;
+        color: #155724;
+      }
+      .difficulty-medium {
+        background: #fff3cd;
+        color: #856404;
+      }
+      .difficulty-hard {
+        background: #f8d7da;
+        color: #721c24;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <p class="eyebrow">🎉 SPEED MODE · ROUND COMPLETE</p>
+      <h1>Your Results</h1>
+
+      <div class="score-display">{{ speed_score }} points</div>
+      <p style="text-align: center;">
+        <span class="difficulty-badge difficulty-{{ difficulty }}">{{ difficulty | upper }}</span>
+        Challenge
+      </p>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <h3>Accuracy</h3>
+          <div class="stat-value">{{ accuracy }}%</div>
+          <small>{{ correct_answers }} of {{ total_questions }} correct</small>
+        </div>
+        <div class="stat-card">
+          <h3>Time</h3>
+          <div class="stat-value">{{ total_time }}s</div>
+          <small>Avg: {{ average_time }}s per question</small>
+        </div>
+      </div>
+
+      <h2>Review Your Answers</h2>
+      {% for item in review %}
+        <div class="review-item {% if item['correct'] %}correct{% else %}incorrect{% endif %}">
+          <strong>Question {{ loop.index }}:</strong> {{ item['question'] }}
+          <div style="margin-top: 0.5em;">
+            <small>
+              {% if item['correct'] %}
+                ✓ Your answer: <strong>{{ item['selected'] }}</strong>
+                <span class="review-time">{{ item['time_taken'] }}s</span>
+              {% else %}
+                ✗ Your answer: <strong>{{ item['selected'] }}</strong>
+                <br>Correct answer: <strong>{{ item['correct_answer'] }}</strong>
+                <span class="review-time">{{ item['time_taken'] }}s</span>
+              {% endif %}
+            </small>
+          </div>
+          <p><em>{{ item['explanation'] }}</em></p>
+        </div>
+      {% endfor %}
+
+      <div style="text-align: center; margin-top: 2em;">
+        <a href="{{ url_for('index') }}" class="button">Play again</a>
+        <p style="margin-top: 1em;">
+          <small>Challenge your friends with the same difficulty to see who scores higher!</small>
+        </p>
+      </div>
+    </main>
+  </body>
+</html>
